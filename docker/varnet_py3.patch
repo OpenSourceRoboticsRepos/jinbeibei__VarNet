@@ -1,0 +1,195 @@
+diff -ru a/models/network.py b/models/network.py
+--- a/models/network.py
++++ b/models/network.py
+@@ -32,8 +32,8 @@
+         self.xt = tf.placeholder(tf.float32, self.xt_shape, name='xt')
+         self.target = tf.placeholder(tf.float32, self.target_shape, name='target')
+ 
+-        cell = BasicConvLSTMCell([self.image_size[0] / 8, self.image_size[1] / 8],
+-                                 [3, 3], 256)
++        cell = BasicConvLSTMCell([self.image_size[0] // 8, self.image_size[1] // 8],
++                                 [3, 3], 512)
+         pred = self.forward(self.diff_in, self.xt, cell)
+ 
+         self.G = tf.concat(axis=3, values=pred)
+@@ -109,18 +109,18 @@
+ 
+     def forward(self, diff_in, xt, cell):
+         # Initial state
+-        state = tf.zeros([self.batch_size, self.image_size[0] / 8,
+-                          self.image_size[1] / 8, 512])
++        state = tf.zeros([self.batch_size, self.image_size[0] // 8,
++                          self.image_size[1] // 8, 1024])
+         reuse = False
+         # Encoder
+-        for t in xrange(self.K - 1):
++        for t in range(self.K - 1):
+             enc_h, res_encoder = self.encoder_vgg(diff_in[:, :, :, t, :], reuse=reuse)
+             h_dyn, state = cell(enc_h, state, scope='lstm', reuse=reuse)
+             reuse = True
+ 
+         pred = []
+         # Decoder
+-        for t in xrange(self.T):
++        for t in range(self.T):
+             if t == 0:
+                 diff_hat = self.decoder_vgg(h_dyn, res_encoder, reuse=False)
+             else:
+@@ -139,7 +139,7 @@
+ 
+ 
+ 
+-    def encoder_vgg(self, diff_in, xt, reuse):
++    def encoder_vgg(self, xt, reuse):
+         res_in = []
+         conv1_1 = relu(conv2d(xt, output_dim=self.gf_dim, k_h=3, k_w=3,
+                               d_h=1, d_w=1, name='encoder_vgg_conv1_1', reuse=reuse))
+@@ -186,10 +186,10 @@
+ 
+     def decoder_vgg(self, h_comb, res_connect, reuse=False):
+ 
+-        shapel5 = [self.batch_size, self.image_size[0] / 4,
+-                   self.image_size[1] / 4, self.gf_dim * 8]
+-        shapeout5 = [self.batch_size, self.image_size[0] / 4,
+-                     self.image_size[1] / 4, self.gf_dim * 8]
++        shapel5 = [self.batch_size, self.image_size[0] // 4,
++                   self.image_size[1] // 4, self.gf_dim * 8]
++        shapeout5 = [self.batch_size, self.image_size[0] // 4,
++                     self.image_size[1] // 4, self.gf_dim * 8]
+         depool5 = FixedUnPooling(h_comb, [2, 2])
+         deconv5_3 = relu(deconv2d(relu(tf.add(depool5, res_connect[4])),
+                                   output_shape=shapel5, k_h=3, k_w=3,
+@@ -199,10 +199,10 @@
+         deconv5_1 = relu(deconv2d(deconv5_2, output_shape=shapeout5, k_h=3, k_w=3,
+                                   d_h=1, d_w=1, name='decoder_vgg_deconv5_1', reuse=reuse))
+ 
+-        shapel4 = [self.batch_size, self.image_size[0] / 4,
+-                   self.image_size[1] / 4, self.gf_dim * 8]
+-        shapeout4 = [self.batch_size, self.image_size[0] / 4,
+-                     self.image_size[1] / 4, self.gf_dim * 4]
++        shapel4 = [self.batch_size, self.image_size[0] // 4,
++                   self.image_size[1] // 4, self.gf_dim * 8]
++        shapeout4 = [self.batch_size, self.image_size[0] // 4,
++                     self.image_size[1] // 4, self.gf_dim * 4]
+ 
+         deconv4_3 = relu(deconv2d(relu(tf.add(deconv5_1, res_connect[3])),
+                                   output_shape=shapel4, k_h=3, k_w=3,
+@@ -212,10 +212,10 @@
+         deconv4_1 = relu(deconv2d(deconv4_2, output_shape=shapeout4, k_h=3, k_w=3,
+                                   d_h=1, d_w=1, name='decoder_vgg_deconv4_1', reuse=reuse))
+ 
+-        shapel3 = [self.batch_size, self.image_size[0] / 4,
+-                   self.image_size[1] / 4, self.gf_dim * 4]
+-        shapeout3 = [self.batch_size, self.image_size[0] / 4,
+-                     self.image_size[1] / 4, self.gf_dim * 2]
++        shapel3 = [self.batch_size, self.image_size[0] // 4,
++                   self.image_size[1] // 4, self.gf_dim * 4]
++        shapeout3 = [self.batch_size, self.image_size[0] // 4,
++                     self.image_size[1] // 4, self.gf_dim * 2]
+         deconv3_3 = relu(deconv2d(relu(tf.add(deconv4_1, res_connect[2])),
+                                   output_shape=shapel3, k_h=3, k_w=3,
+                                   d_h=1, d_w=1, name='decoder_vgg_deconv3_3', reuse=reuse))
+@@ -224,10 +224,10 @@
+         deconv3_1 = relu(deconv2d(deconv3_2, output_shape=shapeout3, k_h=3, k_w=3,
+                                   d_h=1, d_w=1, name='decoder_vgg_deconv3_1', reuse=reuse))
+ 
+-        shapel2 = [self.batch_size, self.image_size[0] / 2,
+-                   self.image_size[1] / 2, self.gf_dim * 2]
+-        shapeout2 = [self.batch_size, self.image_size[0] / 2,
+-                     self.image_size[1] / 2, self.gf_dim]
++        shapel2 = [self.batch_size, self.image_size[0] // 2,
++                   self.image_size[1] // 2, self.gf_dim * 2]
++        shapeout2 = [self.batch_size, self.image_size[0] // 2,
++                     self.image_size[1] // 2, self.gf_dim]
+         depool2 = FixedUnPooling(deconv3_1, [2, 2])
+         deconv2_2 = relu(deconv2d(relu(tf.add(depool2, res_connect[1])),
+                                   output_shape=shapel2, k_h=3, k_w=3,
+diff -ru a/models/train_kth.py b/models/train_kth.py
+--- a/models/train_kth.py
++++ b/models/train_kth.py
+@@ -7,7 +7,7 @@
+ import imageio
+ 
+ import tensorflow as tf
+-import scipy.misc as sm
++
+ import numpy as np
+ import scipy.io as sio
+ 
+@@ -101,7 +101,7 @@
+                                                                             paths,
+                                                                             shapes,
+                                                                             Ks, Ts))
+-            for i in xrange(batch_size):
++            for i in range(batch_size):
+               seq_batch[i] = output[i][0]
+               diff_batch[i] = output[i][1]
+ 
+diff -ru a/models/utils.py b/models/utils.py
+--- a/models/utils.py
++++ b/models/utils.py
+@@ -5,7 +5,7 @@
+ import random
+ import os
+ import imageio
+-import scipy.misc
++import imageio as _imageio
+ import numpy as np
+ 
+ 
+@@ -27,14 +27,14 @@
+ 
+   for idx, image in enumerate(images):
+     i = idx % size[1]
+-    j = idx / size[1]
++    j = idx // size[1]
+     img[j*h:j*h+h, i*w:i*w+w, :] = image
+ 
+   return img
+ 
+ 
+ def imsave(images, size, path):
+-  return scipy.misc.imsave(path, merge(images, size))
++  return _imageio.imwrite(path, np.clip(merge(images, size), 0, 255).astype(np.uint8))
+ 
+ 
+ def get_minibatches_idx(n, minibatch_size, shuffle=False):
+@@ -93,14 +93,17 @@
+   vid_path = data_path + tokens[0] + "_uncomp.avi"
+   vid = imageio.get_reader(vid_path,"ffmpeg")
+   low = int(tokens[1])
+-  high = np.min([int(tokens[2]),vid.get_length()])-K-T+1
++  nframes = vid.count_frames()
++  high = np.min([int(tokens[2]),nframes])-K-T+1
+   if low == high:
+     stidx = 0 
++  elif low > high:
++    print("short clip %s low=%d high=%d frames=%d" % (vid_path, low, high, nframes))
++    stidx = max(0, min(low, nframes-K-T))
+   else:
+-    if low >= high: print(vid_path)
+     stidx = np.random.randint(low=low, high=high)
+   seq = np.zeros((image_size, image_size, K+T, 1), dtype="float32")
+-  for t in xrange(K+T):
++  for t in range(K+T):
+     img = cv2.cvtColor(cv2.resize(vid.get_data(stidx+t),
+                        (image_size,image_size)),
+                        cv2.COLOR_RGB2GRAY)
+@@ -110,7 +113,7 @@
+     seq = seq[:,::-1]
+ 
+   diff = np.zeros((image_size, image_size, K-1, 1), dtype="float32")
+-  for t in xrange(1,K):
++  for t in range(1,K):
+     prev = inverse_transform(seq[:,:,t-1])
+     next = inverse_transform(seq[:,:,t])
+     diff[:,:,t-1] = next.astype("float32")-prev.astype("float32")
+@@ -132,7 +135,7 @@
+ 
+     diff = np.zeros((img_size[0], img_size[1], K - 1, 1),
+                     dtype="float32")
+-    for t in xrange(1, K):
++    for t in range(1, K):
+       prev = inverse_transform(seq[:, :, t - 1]) * 255
+       prev = cv2.cvtColor(prev.astype("uint8"), cv2.COLOR_BGR2GRAY)
+       next = inverse_transform(seq[:, :, t]) * 255
